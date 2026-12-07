@@ -6,7 +6,7 @@
   <title>럭키드로우 — 추첨</title>
   <script src="vendor/confetti.browser.min.js"></script>
   <script src="vendor/background-store.js"></script>
-  <script src="vendor/draw-store.js?v=3-6-digits"></script>
+  <script src="vendor/draw-store.js?v=digit-samples"></script>
   <script src="vendor/screen-settings.js"></script>
   <style>
     :root {
@@ -376,12 +376,12 @@
     });
     try {
       state = store.load();
-      if (!state.remaining.length && !state.history.length) location.replace("upload.html?v=3-6-digits");
+      if (!state.remaining.length && !state.history.length) location.replace("upload.html?v=digit-samples");
       const lastRound = state.history.at(-1);
       renderCards(drawCount, lastRound?.winners.length === drawCount ? lastRound.winners : []);
     } catch {
       alert("저장된 추첨 데이터를 불러오지 못했습니다. 참가자를 다시 등록해주세요.");
-      location.replace("upload.html?v=3-6-digits");
+      location.replace("upload.html?v=digit-samples");
     }
   </script>
 </body>

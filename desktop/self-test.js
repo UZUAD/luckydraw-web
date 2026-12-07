@@ -278,19 +278,25 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     })()`), true, "deleting a background must clear its stored file and preview");
     const threeDigitRange = await evaluate(`(() => {
       document.getElementById("rangeTab").click();
-      document.getElementById("startNumber").value = "000007";
+      const start = document.getElementById("startNumber");
       const end = document.getElementById("endNumber");
+      const preview = document.getElementById("rangePreview");
+      start.value = "000007";
+      end.value = "010";
+      end.dispatchEvent(new Event("input"));
+      const rejectedPadding = preview.textContent.includes("3자리 이하");
+      start.value = "007";
       end.value = "1000";
       end.dispatchEvent(new Event("input"));
-      const preview = document.getElementById("rangePreview");
       const rejected = preview.textContent.includes("0~999");
       end.value = "010";
       end.dispatchEvent(new Event("input"));
       const range = preview.textContent;
       document.getElementById("submitButton").click();
-      return {rejected, range, registration: LuckyDrawStore.create(localStorage).load()};
+      return {rejected, rejectedPadding, range, registration: LuckyDrawStore.create(localStorage).load()};
     })()`);
     assert.equal(threeDigitRange.rejected, true);
+    assert.equal(threeDigitRange.rejectedPadding, true);
     assert.match(threeDigitRange.range, /^007부터 010까지/);
     assert.equal(threeDigitRange.registration.digitCount, 3);
     assert.deepEqual(threeDigitRange.registration.participants, ["000007", "000008", "000009", "000010"]);
@@ -310,12 +316,8 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
         select.value = ${JSON.stringify(String(digitCount))};
         select.dispatchEvent(new Event("change"));
         document.getElementById("excludeNumbers").value = "000009";
-        const numbers = ["000007", 7, "000009", 12, 123, ${max}];
-        const registerExcel = async (values) => {
-          const workbook = XLSX.utils.book_new();
-          const sheet = XLSX.utils.aoa_to_sheet([["사번"], ...values.map(number => [number])]);
-          XLSX.utils.book_append_sheet(workbook, sheet, "참가자");
-          const contents = XLSX.write(workbook, {bookType:"xlsx", type:"array"});
+        const numbers = ["7".padStart(${digitCount}, "0"), 7, "9".padStart(${digitCount}, "0"), 12, 123, ${max}];
+        const registerExcel = async (contents) => {
           const transfer = new DataTransfer();
           transfer.items.add(new File([contents], "participants.xlsx"));
           const input = document.getElementById("excelFile");
@@ -330,24 +332,44 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
           await done;
           return message.textContent;
         };
+        const makeExcel = (values, firstFormat) => {
+          const workbook = XLSX.utils.book_new();
+          const sheet = XLSX.utils.aoa_to_sheet([["사번"], ...values.map(number => [number])]);
+          if (firstFormat) sheet.A2.z = firstFormat;
+          XLSX.utils.book_append_sheet(workbook, sheet, "참가자");
+          return XLSX.write(workbook, {bookType:"xlsx", type:"array"});
+        };
         const store = LuckyDrawStore.create(localStorage);
-        let overflow;
-        if (${digitCount} < 6) {
-          const message = await registerExcel([...numbers, ${max + 1}]);
-          overflow = {message, participants: store.load().participants};
+        const rejected = [];
+        const sixDigitSample = await (await fetch("files/luckydraw_sample.xlsx")).arrayBuffer();
+        const invalidWorkbooks = [makeExcel([...numbers, ${max + 1}]), makeExcel([7], "0".repeat(${digitCount + 1}))];
+        if (${digitCount} < 6) invalidWorkbooks.push(sixDigitSample);
+        for (const bytes of invalidWorkbooks) {
+          const message = await registerExcel(bytes);
+          rejected.push({message, participants: store.load().participants});
           document.getElementById("feedbackModalButton").click();
         }
-        const message = await registerExcel(numbers);
-        return {initial, options, hintOnRight, hint:hint.textContent, overflow, message, registration:store.load()};
+        const sampleLink = document.getElementById("sampleDownload");
+        const matchingSample = await (await fetch(sampleLink.href)).arrayBuffer();
+        const sampleWorkbook = XLSX.read(matchingSample);
+        const sampleIds = XLSX.utils.sheet_to_json(sampleWorkbook.Sheets[sampleWorkbook.SheetNames[0]], {header:1}).slice(1).map(row => row[0]);
+        document.getElementById("excludeNumbers").value = "";
+        const sampleMessage = await registerExcel(matchingSample);
+        document.getElementById("excludeNumbers").value = "000009";
+        const message = await registerExcel(makeExcel(numbers));
+        return {initial, options, hintOnRight, hint:hint.textContent, rejected, sampleText:sampleLink.textContent, sampleIds, sampleMessage, message, registration:store.load()};
       })()`);
       assert.equal(excel.initial, "3");
       assert.deepEqual(excel.options, ["3자리", "4자리", "5자리", "6자리"]);
       assert.equal(excel.hintOnRight, true);
       assert.equal(excel.hint, `${digitCount}자리를 선택하면 0~${max} 범위의 번호로 추첨할 수 있습니다.`);
-      if (digitCount < 6) {
-        assert.ok(excel.overflow.message.includes(`0~${max.toLocaleString("ko-KR")}`));
-        assert.deepEqual(excel.overflow.participants, []);
+      for (const reject of excel.rejected) {
+        assert.ok(reject.message.includes(`${digitCount}자리 이하`), reject.message);
+        assert.deepEqual(reject.participants, []);
       }
+      assert.equal(excel.sampleText, `${digitCount}자리 예시 엑셀 다운로드 (100명)`);
+      assert.deepEqual(excel.sampleIds, Array.from({length:100}, (_, index) => String(index + 1).padStart(digitCount, "0")));
+      assert.equal(excel.sampleMessage, "100명의 참가자를 저장했습니다!");
       const participants = [7, 12, 123, max];
       assert.equal(excel.message, "4명의 참가자를 저장했습니다!");
       assert.equal(excel.registration.digitCount, digitCount);
@@ -357,7 +379,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       await evaluate('document.getElementById("feedbackModalButton").click()');
       await loaded;
       const drawUrl = new URL(window.webContents.getURL());
-      assert.equal(drawUrl.searchParams.get("v"), "3-6-digits");
+      assert.equal(drawUrl.searchParams.get("v"), "digit-samples");
       assert.deepEqual(await numbersOnScreen(), Array(4).fill("0".repeat(digitCount)));
       await pressEnter(4);
       const winners = await numbersOnScreen();
