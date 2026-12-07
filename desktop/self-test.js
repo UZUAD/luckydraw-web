@@ -343,7 +343,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       assert.equal(excel.initial, "3");
       assert.deepEqual(excel.options, ["3자리", "4자리", "5자리", "6자리"]);
       assert.equal(excel.hintOnRight, true);
-      assert.equal(excel.hint, `${digitCount}자리를 선택하면 0~${max.toLocaleString("ko-KR")} 범위의 번호로 추첨할 수 있습니다.`);
+      assert.equal(excel.hint, `${digitCount}자리를 선택하면 0~${max} 범위의 번호로 추첨할 수 있습니다.`);
       if (digitCount < 6) {
         assert.ok(excel.overflow.message.includes(`0~${max.toLocaleString("ko-KR")}`));
         assert.deepEqual(excel.overflow.participants, []);

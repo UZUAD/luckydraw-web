@@ -1338,7 +1338,7 @@
 
     function updateDigitCount() {
       const digitCount = Number(digitCountSelect.value);
-      const maxNumber = (10 ** digitCount - 1).toLocaleString("ko-KR");
+      const maxNumber = 10 ** digitCount - 1;
       digitCountHint.textContent = `${digitCount}자리를 선택하면 0~${maxNumber} 범위의 번호로 추첨할 수 있습니다.`;
       updateRangePreview();
     }
