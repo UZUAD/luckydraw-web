@@ -112,6 +112,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     const registration = await evaluate(`(async () => {
       window.__saveRequests = 0;
       window.showSaveFilePicker = () => { window.__saveRequests++; throw new Error("Unexpected file permission request"); };
+      document.getElementById("digitCount").value = "6";
       document.getElementById("rangeTab").click();
       document.getElementById("startNumber").value = "99999";
       document.getElementById("endNumber").value = "100001";
@@ -275,60 +276,96 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       const video = document.getElementById("backgroundPreviewVideo");
       return !(await LuckyDrawBackground.get()) && video.hidden && video.paused && !video.hasAttribute("src") && !document.getElementById("backgroundPreviewEmpty").hidden;
     })()`), true, "deleting a background must clear its stored file and preview");
-    const threeDigitRegistration = await evaluate(`(async () => {
-      const mode = document.getElementById("digitCount");
-      const initialMode = mode.value;
+    const threeDigitRange = await evaluate(`(() => {
       document.getElementById("rangeTab").click();
       document.getElementById("startNumber").value = "000007";
       const end = document.getElementById("endNumber");
       end.value = "1000";
-      mode.value = "3";
-      mode.dispatchEvent(new Event("change"));
+      end.dispatchEvent(new Event("input"));
       const preview = document.getElementById("rangePreview");
       const rejected = preview.textContent.includes("0~999");
       end.value = "010";
       end.dispatchEvent(new Event("input"));
       const range = preview.textContent;
       document.getElementById("submitButton").click();
-      const store = LuckyDrawStore.create(localStorage);
-      const rangeRegistration = store.load();
-
-      document.getElementById("excelTab").click();
-      const transfer = new DataTransfer();
-      transfer.items.add(${fileScript(sample, "luckydraw_sample.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")});
-      const excelInput = document.getElementById("excelFile");
-      excelInput.files = transfer.files;
-      excelInput.dispatchEvent(new Event("change"));
-      const message = document.getElementById("feedbackModalMessage");
-      const saved = new Promise(resolve => {
-        const observer = new MutationObserver(() => { observer.disconnect(); resolve(); });
-        observer.observe(message, {childList:true});
-      });
-      document.getElementById("submitButton").click();
-      await saved;
-      const excelRegistration = store.load();
-      return {initialMode, rejected, range, rangeRegistration, excelRegistration};
+      return {rejected, range, registration: LuckyDrawStore.create(localStorage).load()};
     })()`);
-    assert.equal(threeDigitRegistration.initialMode, "6");
-    assert.equal(threeDigitRegistration.rejected, true);
-    assert.match(threeDigitRegistration.range, /^007부터 010까지/);
-    assert.equal(threeDigitRegistration.rangeRegistration.digitCount, 3);
-    assert.deepEqual(threeDigitRegistration.rangeRegistration.participants, ["000007", "000008", "000009", "000010"]);
-    assert.equal(threeDigitRegistration.excelRegistration.digitCount, 3);
-    assert.deepEqual(threeDigitRegistration.excelRegistration.participants, registration.participants);
+    assert.equal(threeDigitRange.rejected, true);
+    assert.match(threeDigitRange.range, /^007부터 010까지/);
+    assert.equal(threeDigitRange.registration.digitCount, 3);
+    assert.deepEqual(threeDigitRange.registration.participants, ["000007", "000008", "000009", "000010"]);
 
-    const threeDigitDrawLoaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
-    await evaluate('document.getElementById("feedbackModalButton").click()');
-    await threeDigitDrawLoaded;
     const numbersOnScreen = () => evaluate('[...grid.children].map(panel => panel.textContent)');
-    assert.deepEqual(await numbersOnScreen(), ["000", "000", "000", "000"]);
-    await pressEnter(4);
-    const threeDigitWinners = await evaluate('state.history[0].winners.map(number => number.slice(-3))');
-    assert.deepEqual(await numbersOnScreen(), threeDigitWinners);
-    const threeDigitDrawReloaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
-    window.webContents.reload();
-    await threeDigitDrawReloaded;
-    assert.deepEqual(await numbersOnScreen(), threeDigitWinners);
+    for (const digitCount of [3, 4, 5, 6]) {
+      await window.loadURL("luckydraw://app/upload.html");
+      const max = 10 ** digitCount - 1;
+      const excel = await evaluate(`(async () => {
+        const select = document.getElementById("digitCount");
+        const hint = document.getElementById("digitCountHint");
+        const initial = select.value;
+        const options = [...select.options].map(option => option.textContent);
+        const bounds = select.getBoundingClientRect();
+        const hintBounds = hint.getBoundingClientRect();
+        const hintOnRight = hintBounds.left >= bounds.right && hintBounds.top < bounds.bottom;
+        select.value = ${JSON.stringify(String(digitCount))};
+        select.dispatchEvent(new Event("change"));
+        document.getElementById("excludeNumbers").value = "000009";
+        const numbers = ["000007", 7, "000009", 12, 123, ${max}];
+        const registerExcel = async (values) => {
+          const workbook = XLSX.utils.book_new();
+          const sheet = XLSX.utils.aoa_to_sheet([["사번"], ...values.map(number => [number])]);
+          XLSX.utils.book_append_sheet(workbook, sheet, "참가자");
+          const contents = XLSX.write(workbook, {bookType:"xlsx", type:"array"});
+          const transfer = new DataTransfer();
+          transfer.items.add(new File([contents], "participants.xlsx"));
+          const input = document.getElementById("excelFile");
+          input.files = transfer.files;
+          input.dispatchEvent(new Event("change"));
+          const message = document.getElementById("feedbackModalMessage");
+          const done = new Promise(resolve => {
+            const observer = new MutationObserver(() => { observer.disconnect(); resolve(); });
+            observer.observe(message, {childList:true});
+          });
+          document.getElementById("submitButton").click();
+          await done;
+          return message.textContent;
+        };
+        const store = LuckyDrawStore.create(localStorage);
+        let overflow;
+        if (${digitCount} < 6) {
+          const message = await registerExcel([...numbers, ${max + 1}]);
+          overflow = {message, participants: store.load().participants};
+          document.getElementById("feedbackModalButton").click();
+        }
+        const message = await registerExcel(numbers);
+        return {initial, options, hintOnRight, hint:hint.textContent, overflow, message, registration:store.load()};
+      })()`);
+      assert.equal(excel.initial, "3");
+      assert.deepEqual(excel.options, ["3자리", "4자리", "5자리", "6자리"]);
+      assert.equal(excel.hintOnRight, true);
+      assert.equal(excel.hint, `${digitCount}자리를 선택하면 0~${max.toLocaleString("ko-KR")} 범위의 번호로 추첨할 수 있습니다.`);
+      if (digitCount < 6) {
+        assert.ok(excel.overflow.message.includes(`0~${max.toLocaleString("ko-KR")}`));
+        assert.deepEqual(excel.overflow.participants, []);
+      }
+      const participants = [7, 12, 123, max];
+      assert.equal(excel.message, "4명의 참가자를 저장했습니다!");
+      assert.equal(excel.registration.digitCount, digitCount);
+      assert.deepEqual(excel.registration.participants, participants.map(number => String(number).padStart(6, "0")));
+
+      const loaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
+      await evaluate('document.getElementById("feedbackModalButton").click()');
+      await loaded;
+      assert.deepEqual(await numbersOnScreen(), Array(4).fill("0".repeat(digitCount)));
+      await pressEnter(4);
+      const winners = await numbersOnScreen();
+      assert.deepEqual([...winners].sort(), participants.map(number => String(number).padStart(digitCount, "0")));
+      const reloaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
+      window.webContents.reload();
+      await reloaded;
+      assert.deepEqual(await numbersOnScreen(), winners);
+      process.stdout.write(`SELF_TEST_OK: ${digitCount}-digit Excel registration, draw, and reload\n`);
+    }
     assert.deepEqual(downloads, []);
     app.once("will-quit", (event) => {
       try {

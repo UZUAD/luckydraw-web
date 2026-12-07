@@ -318,6 +318,15 @@
       line-height: 1.5;
     }
 
+    .digit-count-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .digit-count-controls .select-input { flex: none; }
+    .digit-count-controls .field-hint { margin-top: 0; }
+
     .hidden-file {
       position: absolute;
       width: 1px;
@@ -854,11 +863,15 @@
         <div class="form-grid">
           <div class="field">
             <label for="digitCount">추첨 번호 자릿수</label>
-            <select class="select-input" id="digitCount" aria-describedby="digitCountHint">
-              <option value="6">6자리 (000007)</option>
-              <option value="3">3자리 (007)</option>
-            </select>
-            <div class="field-hint" id="digitCountHint">3자리를 선택하면 0~999 범위의 번호로 추첨할 수 있습니다.</div>
+            <div class="digit-count-controls">
+              <select class="select-input" id="digitCount" aria-describedby="digitCountHint">
+                <option value="3">3자리</option>
+                <option value="4">4자리</option>
+                <option value="5">5자리</option>
+                <option value="6">6자리</option>
+              </select>
+              <div class="field-hint" id="digitCountHint">3자리를 선택하면 0~999 범위의 번호로 추첨할 수 있습니다.</div>
+            </div>
           </div>
 
           <div class="method-tabs" role="tablist" aria-label="참가자 번호 등록 방식">
@@ -983,6 +996,7 @@
     const feedbackModalButton = document.getElementById("feedbackModalButton");
     const submitButton = document.getElementById("submitButton");
     const digitCountSelect = document.getElementById("digitCount");
+    const digitCountHint = document.getElementById("digitCountHint");
     const methodTabs = document.querySelectorAll(".method-tab");
     const excelPanel = document.getElementById("excelPanel");
     const rangePanel = document.getElementById("rangePanel");
@@ -1016,7 +1030,7 @@
       digitCountSelect.value = String(LuckyDrawStore.DEFAULT_DIGIT_COUNT);
       try {
         const store = LuckyDrawStore.create(localStorage);
-        store.register([]);
+        store.register([], LuckyDrawStore.DEFAULT_DIGIT_COUNT);
         localStorage.setItem("luckydraw_count", "4");
         localStorage.setItem("luckydraw_prize", "");
         eventReady = true;
@@ -1032,7 +1046,7 @@
     window.addEventListener("pageshow", (event) => {
       if (event.persisted) {
         window.eventInitialization = startNewEvent();
-        updateRangePreview();
+        updateDigitCount();
         window.luckyDrawBackgroundSettingsReady = loadBackgroundSettings();
       }
     });
@@ -1305,7 +1319,7 @@
       const maxNumber = 10 ** digitCount - 1;
 
       if (start > maxNumber || end > maxNumber) {
-        return { error: `${digitCount}자리 추첨의 번호 범위는 0~${maxNumber}로 입력해주세요.` };
+        return { error: `${digitCount}자리 추첨의 번호 범위는 0~${maxNumber.toLocaleString("ko-KR")}로 입력해주세요.` };
       }
 
       if (start > end) {
@@ -1322,7 +1336,14 @@
       updateSubmitState();
     }
 
-    digitCountSelect.addEventListener("change", updateRangePreview);
+    function updateDigitCount() {
+      const digitCount = Number(digitCountSelect.value);
+      const maxNumber = (10 ** digitCount - 1).toLocaleString("ko-KR");
+      digitCountHint.textContent = `${digitCount}자리를 선택하면 0~${maxNumber} 범위의 번호로 추첨할 수 있습니다.`;
+      updateRangePreview();
+    }
+
+    digitCountSelect.addEventListener("change", updateDigitCount);
     startNumberInput.addEventListener("input", updateRangePreview);
     endNumberInput.addEventListener("input", updateRangePreview);
 

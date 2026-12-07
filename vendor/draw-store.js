@@ -1,20 +1,22 @@
 (function (root) {
   "use strict";
   const STATE_KEY = "luckydraw_draw_state";
-  const DEFAULT_DIGIT_COUNT = 6;
+  const DEFAULT_DIGIT_COUNT = 3;
+  const MAX_DIGIT_COUNT = 6;
 
   function normalizeNumbers(numbers) {
     if (!Array.isArray(numbers)) throw new Error("참가자 데이터 형식을 확인해주세요.");
     return [...new Set(numbers.map((number) => String(number).trim())
-      .filter((number) => /^\d{1,6}$/.test(number)).map((number) => number.padStart(DEFAULT_DIGIT_COUNT, "0")))];
+      .filter((number) => /^\d{1,6}$/.test(number)).map((number) => number.padStart(MAX_DIGIT_COUNT, "0")))];
   }
 
   function validateDigitCount(digitCount, participants) {
-    if (digitCount !== 3 && digitCount !== DEFAULT_DIGIT_COUNT) {
-      throw new RangeError("번호 자릿수는 3자리 또는 6자리로 선택해주세요.");
+    if (!Number.isInteger(digitCount) || digitCount < 3 || digitCount > MAX_DIGIT_COUNT) {
+      throw new RangeError("번호 자릿수는 3자리부터 6자리까지 선택해주세요.");
     }
-    if (digitCount === 3 && participants.some((number) => Number(number) > 999)) {
-      throw new RangeError("3자리로 추첨하려면 참가자 번호를 0~999 범위로 등록해주세요.");
+    const maxNumber = 10 ** digitCount - 1;
+    if (digitCount < MAX_DIGIT_COUNT && participants.some((number) => Number(number) > maxNumber)) {
+      throw new RangeError(`${digitCount}자리로 추첨하려면 참가자 번호를 0~${maxNumber.toLocaleString("ko-KR")} 범위로 등록해주세요.`);
     }
   }
 
@@ -30,7 +32,7 @@
       const saved = storage.getItem(STATE_KEY);
       if (saved === null) {
         const participants = normalizeNumbers(JSON.parse(storage.getItem("luckydraw_numbers") || "[]"));
-        return { version: 2, digitCount: DEFAULT_DIGIT_COUNT, participants, remaining: [...participants], history: [] };
+        return { version: 2, digitCount: MAX_DIGIT_COUNT, participants, remaining: [...participants], history: [] };
       }
       const state = JSON.parse(saved);
       if (![1, 2].includes(state.version) || !Array.isArray(state.history) || !Array.isArray(state.remaining)) {
@@ -60,7 +62,7 @@
       if ([...state.remaining, ...allWinners].some((number) => !participants.has(number))) {
         throw new Error("저장된 참가자와 당첨 기록이 일치하지 않습니다.");
       }
-      state.digitCount ??= DEFAULT_DIGIT_COUNT;
+      state.digitCount ??= MAX_DIGIT_COUNT;
       validateDigitCount(state.digitCount, state.participants);
       return state;
     }
@@ -74,7 +76,7 @@
       return state;
     }
 
-    function register(numbers, digitCount = DEFAULT_DIGIT_COUNT) {
+    function register(numbers, digitCount = MAX_DIGIT_COUNT) {
       const participants = normalizeNumbers(numbers);
       validateDigitCount(digitCount, participants);
       return save({ version: 2, digitCount, participants, remaining: [...participants], history: [] });
