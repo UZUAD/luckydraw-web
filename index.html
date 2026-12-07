@@ -35,7 +35,7 @@
       transform: translate(-50%, -50%) scale(var(--stage-scale));
       transform-origin: center;
     }
-    .digits-wrapper { display: grid; grid-template-columns: repeat(6, var(--digit-width)); gap: var(--digit-gap); }
+    .digits-wrapper { display: grid; grid-template-columns: repeat(var(--digit-count), var(--digit-width)); gap: var(--digit-gap); }
     .digit-box {
       position: relative;
       width: var(--digit-width);
@@ -132,6 +132,7 @@
 
     function updateStageScale() {
       const count = Number(grid.dataset.count) || drawCount;
+      const digitCount = state?.digitCount ?? LuckyDrawStore.DEFAULT_DIGIT_COUNT;
       const size = LuckyDrawScreen.load(localStorage);
       const screenWidth = size?.width ?? innerWidth;
       const screenHeight = size?.height ?? innerHeight;
@@ -141,9 +142,10 @@
       stage.style.setProperty("--screen-scale", String(Math.min(innerWidth / screenWidth, innerHeight / screenHeight)));
       const contentBottom = screenHeight;
       const styles = getComputedStyle(stage);
+      const digitWidth = parseFloat(styles.getPropertyValue("--digit-width"));
       const digitGap = parseFloat(styles.getPropertyValue("--digit-gap"));
       const panelGap = parseFloat(styles.getPropertyValue("--horizontal-panel-gap"));
-      const panelWidth = 6 * 112 + 5 * digitGap;
+      const panelWidth = digitCount * digitWidth + (digitCount - 1) * digitGap;
       const width = count * panelWidth + (count - 1) * panelGap;
       const height = 136;
       const scale = count === 1
@@ -151,6 +153,7 @@
         : Math.min(screenWidth * .86 / width, contentBottom * .44 / height);
       stage.style.setProperty("--stage-scale", String(scale));
       grid.style.setProperty("--columns", String(count));
+      grid.style.setProperty("--digit-count", String(digitCount));
       grid.style.setProperty("--panel-gap", `${panelGap}px`);
       const preferredCenter = count === 1 ? screenHeight * .5 - 20 * scale : screenHeight * .56;
       const center = screenWidth === 5000 && screenHeight === 1200
@@ -201,16 +204,18 @@
     window.addEventListener("pageshow", (event) => { if (event.persisted) window.luckyDrawBackgroundReady = loadEventBackground(); });
 
     function renderCards(count, winners = []) {
+      const digitCount = state.digitCount;
       grid.replaceChildren();
       grid.dataset.count = String(count);
       for (let index = 0; index < count; index++) {
+        const winner = winners[index]?.slice(-digitCount);
         const wrapper = document.createElement("div");
         wrapper.className = "digits-wrapper";
         wrapper.setAttribute("role", "img");
-        wrapper.setAttribute("aria-label", winners[index] ? `당첨 사번 ${winners[index]}` : "추첨 대기");
-        [...(winners[index] || "000000")].forEach((digit) => {
+        wrapper.setAttribute("aria-label", winner ? `당첨 사번 ${winner}` : "추첨 대기");
+        [...(winner || "0".repeat(digitCount))].forEach((digit) => {
           const box = document.createElement("div");
-          box.className = `digit-box${winners[index] ? " reveal" : ""}`;
+          box.className = `digit-box${winner ? " reveal" : ""}`;
           const span = document.createElement("span");
           span.textContent = digit;
           span.setAttribute("aria-hidden", "true");
@@ -324,12 +329,14 @@
       const spin = setInterval(shuffle, 72);
       await wait(matchMedia("(prefers-reduced-motion: reduce)").matches ? 350 : 3600);
       clearInterval(spin);
-      // 네 사번의 같은 자릿수를 함께 공개한다.
+      // 모든 번호판의 같은 자릿수를 함께 공개한다.
       const panels = [...grid.querySelectorAll(".digits-wrapper")];
-      for (let digit = 0; digit < 6; digit++) {
+      const digitCount = result.state.digitCount;
+      const winners = result.round.winners.map((number) => number.slice(-digitCount));
+      for (let digit = 0; digit < digitCount; digit++) {
         panels.forEach((panel, index) => {
           const box = panel.querySelectorAll(".digit-box")[digit];
-          box.querySelector("span").textContent = result.round.winners[index][digit];
+          box.querySelector("span").textContent = winners[index][digit];
           box.classList.add("reveal");
         });
         await wait(100);

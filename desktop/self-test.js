@@ -275,6 +275,60 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       const video = document.getElementById("backgroundPreviewVideo");
       return !(await LuckyDrawBackground.get()) && video.hidden && video.paused && !video.hasAttribute("src") && !document.getElementById("backgroundPreviewEmpty").hidden;
     })()`), true, "deleting a background must clear its stored file and preview");
+    const threeDigitRegistration = await evaluate(`(async () => {
+      const mode = document.getElementById("digitCount");
+      const initialMode = mode.value;
+      document.getElementById("rangeTab").click();
+      document.getElementById("startNumber").value = "000007";
+      const end = document.getElementById("endNumber");
+      end.value = "1000";
+      mode.value = "3";
+      mode.dispatchEvent(new Event("change"));
+      const preview = document.getElementById("rangePreview");
+      const rejected = preview.textContent.includes("0~999");
+      end.value = "010";
+      end.dispatchEvent(new Event("input"));
+      const range = preview.textContent;
+      document.getElementById("submitButton").click();
+      const store = LuckyDrawStore.create(localStorage);
+      const rangeRegistration = store.load();
+
+      document.getElementById("excelTab").click();
+      const transfer = new DataTransfer();
+      transfer.items.add(${fileScript(sample, "luckydraw_sample.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")});
+      const excelInput = document.getElementById("excelFile");
+      excelInput.files = transfer.files;
+      excelInput.dispatchEvent(new Event("change"));
+      const message = document.getElementById("feedbackModalMessage");
+      const saved = new Promise(resolve => {
+        const observer = new MutationObserver(() => { observer.disconnect(); resolve(); });
+        observer.observe(message, {childList:true});
+      });
+      document.getElementById("submitButton").click();
+      await saved;
+      const excelRegistration = store.load();
+      return {initialMode, rejected, range, rangeRegistration, excelRegistration};
+    })()`);
+    assert.equal(threeDigitRegistration.initialMode, "6");
+    assert.equal(threeDigitRegistration.rejected, true);
+    assert.match(threeDigitRegistration.range, /^007부터 010까지/);
+    assert.equal(threeDigitRegistration.rangeRegistration.digitCount, 3);
+    assert.deepEqual(threeDigitRegistration.rangeRegistration.participants, ["000007", "000008", "000009", "000010"]);
+    assert.equal(threeDigitRegistration.excelRegistration.digitCount, 3);
+    assert.deepEqual(threeDigitRegistration.excelRegistration.participants, registration.participants);
+
+    const threeDigitDrawLoaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
+    await evaluate('document.getElementById("feedbackModalButton").click()');
+    await threeDigitDrawLoaded;
+    const numbersOnScreen = () => evaluate('[...grid.children].map(panel => panel.textContent)');
+    assert.deepEqual(await numbersOnScreen(), ["000", "000", "000", "000"]);
+    await pressEnter(4);
+    const threeDigitWinners = await evaluate('state.history[0].winners.map(number => number.slice(-3))');
+    assert.deepEqual(await numbersOnScreen(), threeDigitWinners);
+    const threeDigitDrawReloaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
+    window.webContents.reload();
+    await threeDigitDrawReloaded;
+    assert.deepEqual(await numbersOnScreen(), threeDigitWinners);
     assert.deepEqual(downloads, []);
     app.once("will-quit", (event) => {
       try {

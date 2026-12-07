@@ -79,6 +79,17 @@ test("새 참가자 등록은 새 행사로 시작하고 기존 기록을 초기
   assert.deepEqual(reset.history, []);
 });
 
+test("3자리 추첨 설정은 복구되고 999를 넘는 번호를 등록하면 이전 상태를 보존한다", () => {
+  const storage = memoryStorage();
+  const store = create(storage, () => 0);
+  store.register(["7", "000007", "999"], 3);
+  const result = store.draw(2, "상품");
+  assert.equal(result.state.digitCount, 3);
+  assert.deepEqual(result.round.winners, ["000007", "000999"]);
+  assert.throws(() => store.register(["7", "1007"], 3), /0~999/);
+  assert.deepEqual(create(storage).load(), result.state);
+});
+
 test("잘못된 인원과 손상된 기록은 추첨 전에 거부한다", () => {
   const storage = memoryStorage();
   const store = create(storage);
