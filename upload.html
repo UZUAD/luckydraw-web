@@ -7,7 +7,7 @@
 
   <script src="vendor/xlsx.full.min.js"></script>
   <script src="vendor/background-store.js"></script>
-  <script src="vendor/draw-store.js"></script>
+  <script src="vendor/draw-store.js?v=3-6-digits"></script>
   <script src="vendor/screen-settings.js"></script>
 
   <style>
@@ -1348,7 +1348,7 @@
     endNumberInput.addEventListener("input", updateRangePreview);
 
     function openDrawScreen() {
-      location.href = "index.html";
+      location.href = "index.html?v=3-6-digits";
     }
 
     function saveNumbersAndContinue(numbers, digitCount) {

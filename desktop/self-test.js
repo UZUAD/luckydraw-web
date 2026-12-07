@@ -356,6 +356,8 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       const loaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
       await evaluate('document.getElementById("feedbackModalButton").click()');
       await loaded;
+      const drawUrl = new URL(window.webContents.getURL());
+      assert.equal(drawUrl.searchParams.get("v"), "3-6-digits");
       assert.deepEqual(await numbersOnScreen(), Array(4).fill("0".repeat(digitCount)));
       await pressEnter(4);
       const winners = await numbersOnScreen();
