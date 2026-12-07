@@ -6,7 +6,7 @@
   <title>럭키드로우 — 추첨</title>
   <script src="vendor/confetti.browser.min.js"></script>
   <script src="vendor/background-store.js"></script>
-  <script src="vendor/draw-store.js?v=digit-samples"></script>
+  <script src="vendor/draw-store.js?v=unique-winners"></script>
   <script src="vendor/screen-settings.js"></script>
   <style>
     :root {
@@ -96,7 +96,7 @@
   <dialog class="settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle" aria-describedby="settingsDescription" aria-keyshortcuts="F2">
     <form id="settingsForm">
       <h2 id="settingsTitle">추첨 설정</h2>
-      <p class="settings-description" id="settingsDescription">숫자키 1·2·3·4로 번호판 개수를 바꿉니다. 참가자를 모두 뽑으면 전체 명단으로 다시 추첨하며, 한 회차에서는 중복으로 뽑지 않습니다.</p>
+      <p class="settings-description" id="settingsDescription">숫자키 1·2·3·4로 번호판 개수를 바꿉니다. 같은 행사에서 참가자 한 명은 한 번만 당첨되며, 모두 뽑으면 추첨이 끝납니다.</p>
       <label class="settings-field">동시에 돌릴 번호판
         <select id="settingsCount" autofocus><option value="1">1개 · 1명 추첨</option><option value="2">2개 · 2명 동시 추첨</option><option value="3">3개 · 3명 동시 추첨</option><option value="4">4개 · 4명 동시 추첨</option></select>
       </label>
@@ -271,7 +271,7 @@
       if (settingsDialog.open) { settingsDialog.close(); return; }
       settingsCount.value = String(drawCount);
       settingsPrize.value = prizeName === "럭키드로우" ? "" : prizeName;
-      document.getElementById("settingsRemaining").textContent = `등록 참가자 ${state?.participants.length || 0}명 · 횟수 제한 없이 반복 추첨 · Enter 키로 시작`;
+      document.getElementById("settingsRemaining").textContent = `등록 참가자 ${state?.participants.length ?? 0}명 · 남은 참가자 ${state?.remaining.length ?? 0}명 · Enter 키로 시작`;
       settingsError.hidden = true;
       stageStatus.hidden = true;
       settingsDialog.showModal();
@@ -307,17 +307,22 @@
 
     async function startDraw() {
       if (isPlaying || settingsDialog.open || !state) return;
-      if (state.participants.length < drawCount) {
-        showStageStatus(`등록된 참가자는 ${state.participants.length}명입니다. F2 설정에서 추첨 개수를 줄여주세요.`);
-        return;
-      }
+      isPlaying = true;
       let result;
-      try { result = store.draw(drawCount, prizeName); } catch {
-        alert("추첨 결과를 저장할 수 없어 시작하지 않았습니다. 저장 공간을 확인해주세요.");
+      try {
+        const draw = () => store.draw(drawCount, prizeName);
+        result = navigator.locks ? await navigator.locks.request(LuckyDrawStore.STATE_KEY, draw) : draw();
+      } catch (error) {
+        isPlaying = false;
+        if (error instanceof RangeError && error.state) {
+          state = error.state;
+          showStageStatus(error.message);
+        } else {
+          alert("추첨 결과를 저장할 수 없어 시작하지 않았습니다. 저장 공간을 확인해주세요.");
+        }
         return;
       }
       state = result.state;
-      isPlaying = true;
       stageStatus.hidden = true;
       const count = result.round.winners.length;
       renderCards(count);
@@ -376,12 +381,12 @@
     });
     try {
       state = store.load();
-      if (!state.remaining.length && !state.history.length) location.replace("upload.html?v=digit-samples");
+      if (!state.remaining.length && !state.history.length) location.replace("upload.html?v=unique-winners");
       const lastRound = state.history.at(-1);
       renderCards(drawCount, lastRound?.winners.length === drawCount ? lastRound.winners : []);
     } catch {
       alert("저장된 추첨 데이터를 불러오지 못했습니다. 참가자를 다시 등록해주세요.");
-      location.replace("upload.html?v=digit-samples");
+      location.replace("upload.html?v=unique-winners");
     }
   </script>
 </body>

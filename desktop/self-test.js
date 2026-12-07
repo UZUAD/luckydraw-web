@@ -223,14 +223,12 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     };
     await pressEnter(4);
     await evaluate(`
-      while (state.remaining.length) state = store.draw(4, prizeName).state;
+      while (state.remaining.length > 4) state = store.draw(4, prizeName).state;
       renderCards(4, state.history.at(-1).winners);
     `);
-    assert.equal(await evaluate("state.remaining.length"), 0);
-    await pressEnter(104);
     await evaluate(`
       document.dispatchEvent(new KeyboardEvent("keydown", {key:"F2"}));
-      if (!settingsDialog.open || !document.getElementById("settingsRemaining").textContent.includes("100명")) throw new Error("F2 did not show the registered participant count");
+      if (!settingsDialog.open || !document.getElementById("settingsRemaining").textContent.includes("등록 참가자 100명 · 남은 참가자 4명")) throw new Error("F2 did not show the remaining participant count");
       const before = localStorage.getItem(LuckyDrawStore.STATE_KEY);
       settingsPrize.dispatchEvent(new KeyboardEvent("keydown", {key:"1", bubbles:true}));
       if (drawCount !== 4 || before !== localStorage.getItem(LuckyDrawStore.STATE_KEY)) throw new Error("settings input triggered a draw");
@@ -238,10 +236,26 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       settingsPrize.value = "다음 상품";
       document.getElementById("settingsForm").requestSubmit();
     `);
-    await pressEnter(106);
+    await pressEnter(98);
+    const tryBlockedDraw = (count) => evaluate(`(async () => {
+      const before = localStorage.getItem(LuckyDrawStore.STATE_KEY);
+      document.dispatchEvent(new KeyboardEvent("keydown", {key:String(${count})}));
+      document.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter"}));
+      while (isPlaying) await wait(25);
+      return {message: stageStatus.textContent, unchanged: before === localStorage.getItem(LuckyDrawStore.STATE_KEY)};
+    })()`);
+    const insufficient = await tryBlockedDraw(4);
+    assert.match(insufficient.message, /남은 참가자는 2명/);
+    assert.equal(insufficient.unchanged, true);
+    await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", {key:"2"}))');
+    await pressEnter(100);
+    const exhausted = await tryBlockedDraw(2);
+    assert.match(exhausted.message, /모든 참가자 추첨이 끝났습니다/);
+    assert.equal(exhausted.unchanged, true);
     const saved = await evaluate("store.load()");
-    assert.equal(saved.history.length, 27);
-    assert.ok(saved.history.every(round => new Set(round.winners).size === round.winners.length));
+    assert.equal(saved.history.length, 26);
+    assert.deepEqual(saved.history.flatMap(round => round.winners).sort(), saved.participants);
+    assert.deepEqual(saved.remaining, []);
     await evaluate(`
       document.dispatchEvent(new KeyboardEvent("keydown", {key:"s", ctrlKey:true}));
       if (fireConfetti) fireConfetti.reset();
@@ -379,7 +393,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       await evaluate('document.getElementById("feedbackModalButton").click()');
       await loaded;
       const drawUrl = new URL(window.webContents.getURL());
-      assert.equal(drawUrl.searchParams.get("v"), "digit-samples");
+      assert.equal(drawUrl.searchParams.get("v"), "unique-winners");
       assert.deepEqual(await numbersOnScreen(), Array(4).fill("0".repeat(digitCount)));
       await pressEnter(4);
       const winners = await numbersOnScreen();
@@ -397,7 +411,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
         assert.equal(readFileSync(marker, "utf8"), "preserve existing file");
         assert.deepEqual(downloads, []);
         clearTimeout(timeout);
-        process.stdout.write("SELF_TEST_OK: Excel-only participant picker, separate image/MP4/WebM/MOV background uploads, participant file preservation, muted autoplay and looping, invalid-file recovery, background replacement/deletion, 100-person Excel upload, number keys and Enter, repeat draws, responsive layouts including LCD bottom gap 515px, reload recovery, and no winner files or permission requests\n");
+        process.stdout.write("SELF_TEST_OK: Excel-only participant picker, separate image/MP4/WebM/MOV background uploads, participant file preservation, muted autoplay and looping, invalid-file recovery, background replacement/deletion, 100-person Excel upload, number keys and Enter, event-wide unique winners, responsive layouts including LCD bottom gap 515px, reload recovery, and no winner files or permission requests\n");
       } catch (error) {
         event.preventDefault();
         process.stdout.write(`SELF_TEST_FAILED: ${error.message}\n`);
