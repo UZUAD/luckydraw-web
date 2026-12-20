@@ -6,7 +6,7 @@
   <title>럭키드로우 — 추첨</title>
   <script src="vendor/confetti.browser.min.js"></script>
   <script src="vendor/background-store.js"></script>
-  <script src="vendor/draw-store.js?v=unique-winners"></script>
+  <script src="vendor/draw-store.js?v=single-panel"></script>
   <script src="vendor/screen-settings.js"></script>
   <style>
     :root {
@@ -30,7 +30,7 @@
       left: 50%;
       top: calc(50% - (20px * var(--stage-scale)));
       display: grid;
-      grid-template-columns: repeat(var(--columns, 4), max-content);
+      grid-template-columns: repeat(var(--columns, 1), max-content);
       gap: var(--panel-gap);
       transform: translate(-50%, -50%) scale(var(--stage-scale));
       transform-origin: center;
@@ -122,7 +122,7 @@
     const fireConfetti = typeof confetti === "function" ? confetti.create(confettiLayer, { resize: true, useWorker: true }) : null;
     const store = LuckyDrawStore.create(localStorage);
     const savedCount = Number(localStorage.getItem("luckydraw_count"));
-    let drawCount = [1, 2, 3, 4].includes(savedCount) ? savedCount : 4;
+    let drawCount = [1, 2, 3, 4].includes(savedCount) ? savedCount : LuckyDrawStore.DEFAULT_DRAW_COUNT;
     const drawLayout = "horizontal";
     let prizeName = localStorage.getItem("luckydraw_prize") || "럭키드로우";
     let state;
@@ -381,12 +381,12 @@
     });
     try {
       state = store.load();
-      if (!state.remaining.length && !state.history.length) location.replace("upload.html?v=unique-winners");
+      if (!state.remaining.length && !state.history.length) location.replace("upload.html?v=single-panel");
       const lastRound = state.history.at(-1);
       renderCards(drawCount, lastRound?.winners.length === drawCount ? lastRound.winners : []);
     } catch {
       alert("저장된 추첨 데이터를 불러오지 못했습니다. 참가자를 다시 등록해주세요.");
-      location.replace("upload.html?v=unique-winners");
+      location.replace("upload.html?v=single-panel");
     }
   </script>
 </body>

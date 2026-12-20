@@ -9,6 +9,13 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     app.exit(1);
   }, 60000);
   const evaluate = (script) => window.webContents.executeJavaScript(script);
+  const openDrawScreen = async () => {
+    const loaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
+    await evaluate('document.getElementById("feedbackModalButton").click()');
+    await loaded;
+    assert.equal(new URL(window.webContents.getURL()).searchParams.get("v"), "single-panel");
+    assert.equal(await evaluate("drawCount"), 1);
+  };
   const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
   const downloads = [];
   session.defaultSession.on("will-download", (event, item) => {
@@ -142,9 +149,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     assert.equal(registration.message, "100명의 참가자를 저장했습니다!");
     assert.equal(registration.saveRequests, 0);
     assert.equal(registration.noSaver, true);
-    const drawLoaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
-    await evaluate('document.getElementById("feedbackModalButton").click()');
-    await drawLoaded;
+    await openDrawScreen();
     await evaluate("window.luckyDrawBackgroundReady");
     await assertVideo("contain");
     assert.deepEqual(await evaluate(`(async () => {
@@ -281,7 +286,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     const reset = await evaluate("LuckyDrawStore.create(localStorage).load()");
     assert.deepEqual(reset.participants, []);
     assert.deepEqual(reset.history, []);
-    assert.equal(await evaluate("localStorage.getItem('luckydraw_count')"), "4");
+    assert.equal(await evaluate("localStorage.getItem('luckydraw_count')"), "1");
     await evaluate(backgroundUploadScript);
     assert.equal((await evaluate(imageUploadScript)).image, true, "switching from video to image must release the video");
     assert.equal(await evaluate(`(async () => {
@@ -316,6 +321,12 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     assert.deepEqual(threeDigitRange.registration.participants, ["000007", "000008", "000009", "000010"]);
 
     const numbersOnScreen = () => evaluate('[...grid.children].map(panel => panel.textContent)');
+    await openDrawScreen();
+    assert.deepEqual(await numbersOnScreen(), ["000"]);
+    await pressEnter(1);
+    const [winner] = await evaluate("store.load().history[0].winners");
+    assert.deepEqual(await numbersOnScreen(), [winner.slice(-3)]);
+
     for (const digitCount of [3, 4, 5, 6]) {
       await window.loadURL("luckydraw://app/upload.html");
       const max = 10 ** digitCount - 1;
@@ -389,11 +400,9 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       assert.equal(excel.registration.digitCount, digitCount);
       assert.deepEqual(excel.registration.participants, participants.map(number => String(number).padStart(6, "0")));
 
-      const loaded = new Promise(resolve => window.webContents.once("did-finish-load", resolve));
-      await evaluate('document.getElementById("feedbackModalButton").click()');
-      await loaded;
-      const drawUrl = new URL(window.webContents.getURL());
-      assert.equal(drawUrl.searchParams.get("v"), "unique-winners");
+      await openDrawScreen();
+      assert.deepEqual(await numbersOnScreen(), ["0".repeat(digitCount)]);
+      await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", {key:"4"}))');
       assert.deepEqual(await numbersOnScreen(), Array(4).fill("0".repeat(digitCount)));
       await pressEnter(4);
       const winners = await numbersOnScreen();

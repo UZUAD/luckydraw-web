@@ -7,7 +7,7 @@
 
   <script src="vendor/xlsx.full.min.js"></script>
   <script src="vendor/background-store.js"></script>
-  <script src="vendor/draw-store.js?v=unique-winners"></script>
+  <script src="vendor/draw-store.js?v=single-panel"></script>
   <script src="vendor/screen-settings.js"></script>
 
   <style>
@@ -1032,7 +1032,7 @@
       try {
         const store = LuckyDrawStore.create(localStorage);
         store.register([], LuckyDrawStore.DEFAULT_DIGIT_COUNT);
-        localStorage.setItem("luckydraw_count", "4");
+        localStorage.setItem("luckydraw_count", String(LuckyDrawStore.DEFAULT_DRAW_COUNT));
         localStorage.setItem("luckydraw_prize", "");
         eventReady = true;
       } catch {
@@ -1347,7 +1347,7 @@
     endNumberInput.addEventListener("input", updateRangePreview);
 
     function openDrawScreen() {
-      location.href = "index.html?v=unique-winners";
+      location.href = "index.html?v=single-panel";
     }
 
     function saveNumbersAndContinue(numbers, digitCount) {

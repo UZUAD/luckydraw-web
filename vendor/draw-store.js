@@ -3,6 +3,7 @@
   const STATE_KEY = "luckydraw_draw_state";
   const STATE_VERSION = 3;
   const DEFAULT_DIGIT_COUNT = 3;
+  const DEFAULT_DRAW_COUNT = 1;
   const MAX_DIGIT_COUNT = 6;
 
   function normalizeNumbers(numbers) {
@@ -104,7 +105,7 @@
     return { load, register, draw };
   }
 
-  const api = { create, DEFAULT_DIGIT_COUNT, STATE_KEY };
+  const api = { create, DEFAULT_DIGIT_COUNT, DEFAULT_DRAW_COUNT, STATE_KEY };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LuckyDrawStore = api;
 })(globalThis);
