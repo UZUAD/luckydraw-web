@@ -338,8 +338,13 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
         const bounds = select.getBoundingClientRect();
         const hintBounds = hint.getBoundingClientRect();
         const hintOnRight = hintBounds.left >= bounds.right && hintBounds.top < bounds.bottom;
+        const sampleLink = document.getElementById("sampleDownload");
+        document.getElementById("rangeTab").click();
         select.value = ${JSON.stringify(String(digitCount))};
         select.dispatchEvent(new Event("change"));
+        const rangeSample = sampleLink.checkVisibility() && sampleLink.href;
+        document.getElementById("excelTab").click();
+        const sharedSample = sampleLink.checkVisibility() && sampleLink.href === rangeSample;
         document.getElementById("excludeNumbers").value = "000009";
         const numbers = ["7".padStart(${digitCount}, "0"), 7, "9".padStart(${digitCount}, "0"), 12, 123, ${max}];
         const registerExcel = async (contents) => {
@@ -374,7 +379,6 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
           rejected.push({message, participants: store.load().participants});
           document.getElementById("feedbackModalButton").click();
         }
-        const sampleLink = document.getElementById("sampleDownload");
         const matchingSample = await (await fetch(sampleLink.href)).arrayBuffer();
         const sampleWorkbook = XLSX.read(matchingSample);
         const sampleIds = XLSX.utils.sheet_to_json(sampleWorkbook.Sheets[sampleWorkbook.SheetNames[0]], {header:1}).slice(1).map(row => row[0]);
@@ -382,7 +386,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
         const sampleMessage = await registerExcel(matchingSample);
         document.getElementById("excludeNumbers").value = "000009";
         const message = await registerExcel(makeExcel(numbers));
-        return {initial, options, hintOnRight, hint:hint.textContent, rejected, sampleText:sampleLink.textContent, sampleIds, sampleMessage, message, registration:store.load()};
+        return {initial, options, hintOnRight, hint:hint.textContent, rejected, sharedSample, sampleText:sampleLink.textContent, sampleIds, sampleMessage, message, registration:store.load()};
       })()`);
       assert.equal(excel.initial, "3");
       assert.deepEqual(excel.options, ["3자리", "4자리", "5자리", "6자리"]);
@@ -392,6 +396,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
         assert.ok(reject.message.includes(`${digitCount}자리 이하`), reject.message);
         assert.deepEqual(reject.participants, []);
       }
+      assert.equal(excel.sharedSample, true, "both registration tabs must show the same sample download");
       assert.equal(excel.sampleText, `${digitCount}자리 예시 엑셀 다운로드 (100명)`);
       assert.deepEqual(excel.sampleIds, Array.from({length:100}, (_, index) => String(index + 1).padStart(digitCount, "0")));
       assert.equal(excel.sampleMessage, "100명의 참가자를 저장했습니다!");

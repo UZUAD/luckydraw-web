@@ -186,8 +186,8 @@
     .rule-link {
       display: inline-flex;
       align-items: center;
-      margin-top: 6px;
-      color: #263247;
+      margin-left: auto;
+      color: var(--brand-deep);
       font-size: 14px;
       font-weight: 600;
       text-decoration: underline;
@@ -195,7 +195,7 @@
     }
 
     .rule-link:hover {
-      color: var(--brand-deep);
+      text-decoration-thickness: 2px;
     }
 
     .sample-card {
@@ -862,7 +862,12 @@
 
         <div class="form-grid">
           <div class="field">
-            <label for="digitCount">추첨 번호 자릿수</label>
+            <div class="field-head">
+              <label for="digitCount">추첨 번호 자릿수</label>
+              <a class="rule-link" id="sampleDownload" href="files/luckydraw_sample_3.xlsx" target="_blank" rel="noopener" title="참가자 100명으로 구성된 테스트용 예시 파일입니다.">
+                3자리 예시 엑셀 다운로드 (100명)
+              </a>
+            </div>
             <div class="digit-count-controls">
               <select class="select-input" id="digitCount" aria-describedby="digitCountHint">
                 <option value="3">3자리</option>
@@ -880,13 +885,6 @@
           </div>
 
           <div class="method-panel" id="excelPanel" role="tabpanel" aria-labelledby="excelTab">
-            <div class="sample-card">
-              <strong>참가자 100명으로 구성된 테스트용 예시 파일입니다.</strong>
-              <a class="rule-link" id="sampleDownload" href="files/luckydraw_sample_3.xlsx" target="_blank" rel="noopener">
-                3자리 예시 엑셀 다운로드 (100명)
-              </a>
-            </div>
-
             <div class="field upload-file-field">
               <div class="field-head">
                 <label for="excelFile">참가자 엑셀</label>
