@@ -151,6 +151,13 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
     assert.equal(registration.noSaver, true);
     await openDrawScreen();
     await evaluate("window.luckyDrawBackgroundReady");
+    const digitStyle = await evaluate(`(async () => {
+      const slot = grid.querySelector(".digit-box");
+      const style = getComputedStyle(slot.querySelector("span"));
+      const fonts = await document.fonts.load(style.font, "0123456789");
+      return { font: fonts[0]?.family, weight: style.fontWeight, background: getComputedStyle(slot).backgroundColor };
+    })()`);
+    assert.deepEqual(digitStyle, { font: "Daegu Catholic University", weight: "700", background: "rgba(0, 0, 0, 0)" });
     await assertVideo("contain");
     assert.deepEqual(await evaluate(`(async () => {
       const video = document.getElementById("backgroundVideo");
@@ -226,6 +233,7 @@ module.exports = async function runSelfTest({ window, app, session, saveBundledF
       const total = await evaluate("store.load().history.reduce((sum, round) => sum + round.winners.length, 0)");
       assert.equal(total, expectedTotal);
     };
+    await evaluate('document.dispatchEvent(new KeyboardEvent("keydown", {key:"4"}))');
     await pressEnter(4);
     await evaluate(`
       while (state.remaining.length > 4) state = store.draw(4, prizeName).state;

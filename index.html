@@ -4,17 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>럭키드로우 — 추첨</title>
+  <link rel="preload" href="vendor/fonts/DaeguCatholicUniversity.otf" as="font" type="font/otf" crossorigin />
   <script src="vendor/confetti.browser.min.js"></script>
   <script src="vendor/background-store.js"></script>
   <script src="vendor/draw-store.js?v=single-panel"></script>
   <script src="vendor/screen-settings.js"></script>
   <style>
+    @font-face {
+      font-family: "Daegu Catholic University";
+      src: url("vendor/fonts/DaeguCatholicUniversity.otf") format("opentype");
+      font-weight: 400;
+      font-display: swap;
+    }
     :root {
       --stage-scale: 1;
       --digit-width: 112px;
       --digit-height: 136px;
       --digit-gap: 18px;
-      --digit-font-size: 104px;
+      --digit-font-size: 160px;
       --horizontal-panel-gap: 192px;
       --panel-gap: var(--horizontal-panel-gap);
     }
@@ -37,37 +44,19 @@
     }
     .digits-wrapper { display: grid; grid-template-columns: repeat(var(--digit-count), var(--digit-width)); gap: var(--digit-gap); }
     .digit-box {
-      position: relative;
       width: var(--digit-width);
       height: var(--digit-height);
       display: grid;
       place-items: center;
-      border-radius: 14px;
-      overflow: hidden;
-      background: rgba(0,0,0,.92);
-      border: 2px solid rgba(255,255,255,.86);
-      box-shadow: 0 0 0 1px rgba(255,255,255,.08);
-      transition: border-color 240ms ease, box-shadow 240ms ease;
     }
     .digit-box span {
-      position: absolute;
-      inset: 50% auto auto 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      height: 100%;
       font-size: var(--digit-font-size);
-      font-family: "Arial Black", "Helvetica Neue", sans-serif;
-      font-weight: 900;
-      line-height: .88;
-      letter-spacing: -.03em;
-      text-align: center;
-      transform: translate(-50%, -52%);
+      font-family: "Daegu Catholic University", "Arial Black", "Helvetica Neue", sans-serif;
+      font-weight: 700;
+      line-height: var(--digit-height);
+      -webkit-text-stroke: .02em;
       color: #fff;
     }
-    body.is-drawing .digit-box { border-color: rgba(255,255,255,.95); }
-    .digit-box.reveal { border-color: rgba(255,255,255,.98); box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
     .confetti-layer { position: fixed; inset: 0; z-index: 100; display: block; width: 100%; height: 100%; pointer-events: none; }
     [hidden] { display: none !important; }
     body { font-family: "Helvetica Neue", Arial, sans-serif; }
@@ -215,7 +204,7 @@
         wrapper.setAttribute("aria-label", winner ? `당첨 사번 ${winner}` : "추첨 대기");
         [...(winner || "0".repeat(digitCount))].forEach((digit) => {
           const box = document.createElement("div");
-          box.className = `digit-box${winner ? " reveal" : ""}`;
+          box.className = "digit-box";
           const span = document.createElement("span");
           span.textContent = digit;
           span.setAttribute("aria-hidden", "true");
@@ -326,7 +315,6 @@
       stageStatus.hidden = true;
       const count = result.round.winners.length;
       renderCards(count);
-      document.body.classList.add("is-drawing");
       grid.setAttribute("aria-busy", "true");
       const spans = [...grid.querySelectorAll(".digit-box span")];
       const shuffle = () => spans.forEach((digit) => { digit.textContent = Math.floor(Math.random() * 10); });
@@ -335,19 +323,15 @@
       await wait(matchMedia("(prefers-reduced-motion: reduce)").matches ? 350 : 3600);
       clearInterval(spin);
       // 모든 번호판의 같은 자릿수를 함께 공개한다.
-      const panels = [...grid.querySelectorAll(".digits-wrapper")];
       const digitCount = result.state.digitCount;
       const winners = result.round.winners.map((number) => number.slice(-digitCount));
       for (let digit = 0; digit < digitCount; digit++) {
-        panels.forEach((panel, index) => {
-          const box = panel.querySelectorAll(".digit-box")[digit];
-          box.querySelector("span").textContent = winners[index][digit];
-          box.classList.add("reveal");
+        winners.forEach((winner, index) => {
+          spans[index * digitCount + digit].textContent = winner[digit];
         });
         await wait(100);
       }
       renderCards(count, result.round.winners);
-      document.body.classList.remove("is-drawing");
       grid.setAttribute("aria-busy", "false");
       isPlaying = false;
       playConfetti();
