@@ -138,7 +138,7 @@
       const width = count * panelWidth + (count - 1) * panelGap;
       const height = 136;
       const scale = count === 1
-        ? Math.min(screenWidth / 2304, contentBottom / 640)
+        ? 1.2 * Math.min(screenWidth / 2304, contentBottom / 640)
         : Math.min(screenWidth * .86 / width, contentBottom * .44 / height);
       stage.style.setProperty("--stage-scale", String(scale));
       grid.style.setProperty("--columns", String(count));
